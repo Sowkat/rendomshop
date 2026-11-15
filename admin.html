@@ -72,6 +72,14 @@ hr{border:0;border-top:1px solid #eee;margin:14px 0}
 
     <section id="productsTab">
       <div class="card">
+        <h3>🌐 অটো প্রোডাক্ট ইমপোর্ট</h3>
+        <p class="notice">সমর্থিত শপিং ওয়েবসাইটের পণ্যের লিংক দিন। তথ্য পাওয়া গেলে নাম, ছবি, দাম ও বিবরণ নিচের ফর্মে বসবে। এরপর যাচাই করে সংরক্ষণ করুন।</p>
+        <input type="url" id="importProductUrl" placeholder="পণ্যের লিংক এখানে পেস্ট করুন">
+        <button type="button" class="primary" id="importProductBtn">🔍 Import Product</button>
+        <p id="importMessage" class="message"></p>
+      </div>
+
+      <div class="card">
         <h3 id="formTitle">➕ নতুন প্রোডাক্ট যোগ করুন</h3>
         <p class="notice">এখানে যত ইচ্ছা নতুন পণ্য যোগ করতে পারবেন। নতুন পণ্য যোগ করলে আগের পণ্যগুলো মুছে যাবে না। পণ্যের ছবি URL ও Affiliate URL HTTPS হতে হবে।</p>
 
@@ -143,6 +151,7 @@ hr{border:0;border-top:1px solid #eee;margin:14px 0}
 
 const ADMIN_EMAIL = "sowkat420@gmail.com";
 const IMAGE_PLACEHOLDER = "https://placehold.co/400x300?text=Rendom+Shop";
+const PRODUCT_IMPORT_WORKER = "https://rendom-shop-import.service100.workers.dev";
 
 const $ = id => document.getElementById(id);
 
@@ -519,6 +528,67 @@ async function deleteReview(productId, reviewId, button) {
     button.disabled = false;
   }
 }
+
+/* Universal product importer */
+$("importProductBtn").addEventListener("click", async () => {
+  const url = $("importProductUrl").value.trim();
+  const button = $("importProductBtn");
+
+  if (!url) {
+    showMessage("importMessage", "প্রথমে পণ্যের লিংক দিন।", true);
+    return;
+  }
+
+  if (!validHttps(url)) {
+    showMessage("importMessage", "সঠিক HTTPS লিংক দিন।", true);
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "তথ্য আনা হচ্ছে...";
+  showMessage("importMessage", "ওয়েবসাইট থেকে পণ্যের তথ্য সংগ্রহ করা হচ্ছে...");
+
+  try {
+    const response = await fetch(PRODUCT_IMPORT_WORKER, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || "পণ্যের তথ্য পাওয়া যায়নি।");
+    }
+
+    const p = result.product || {};
+
+    $("pName").value = p.name || "";
+    $("pPrice").value = p.price
+      ? String(p.price).replace(/[^\d.]/g, "")
+      : "";
+    $("pCategory").value = p.category || "General";
+    $("pImage").value = p.image || "";
+    $("pUrl").value = url;
+    $("pDescription").value = p.description || "";
+
+    showMessage(
+      "importMessage",
+      "পণ্যের তথ্য ফর্মে এসেছে। যাচাই করে প্রোডাক্ট যোগ করুন।"
+    );
+
+    $("productForm").scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+
+  } catch (error) {
+    showMessage("importMessage", "Import ব্যর্থ: " + error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "🔍 Import Product";
+  }
+});
 </script>
 </body>
 </html>
